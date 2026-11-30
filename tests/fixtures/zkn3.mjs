@@ -17,10 +17,10 @@ export function zknXml(notes) {
 export const keywordXml = (list) => `<?xml version="1.0" encoding="UTF-8"?>\n<keywords>${list.map((k, i) => `<entry f="1" keywid="k${i + 1}">${esc(k)}</entry>`).join('')}</keywords>`;
 const MTIME = new Date('2026-01-01T00:00:00Z');
 /** Pack XML parts and extra members into deterministic ZIP bytes. */
-export function zkn3(parts) {
+export function zkn3(parts, opts = {}) {
 	const files = {};
 	for (const [name, value] of Object.entries(parts)) files[name] = [typeof value === 'string' ? strToU8(value) : value, { mtime: MTIME }];
-	return zipSync(files, { mtime: MTIME });
+	return zipSync(files, { mtime: MTIME, ...opts });
 }
 export const archive = (notes, keywords = [], version = '3.8') => zkn3({ 'metaInformation.xml': metaXml(version), 'zknFile.xml': zknXml(notes), 'keywordFile.xml': keywordXml(keywords), 'authorFile.xml': '<authors />' });
 

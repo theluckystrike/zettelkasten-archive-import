@@ -64,8 +64,8 @@ describe('.zkn3 archive reader', () => {
 	});
 	it('rejects more than 100 MiB of expanded data from the directory sizes', () => {
 		const big = new Uint8Array(51 * 1024 * 1024);
-		expect(() => readArchive(zkn3({ ...parts, 'a.bin': big, 'b.bin': big }))).toThrow('100 MiB');
-	});
+		expect(() => readArchive(zkn3({ ...parts, 'a.bin': big, 'b.bin': big }, { level: 1 }))).toThrow('100 MiB');
+	}, 90_000);
 	it('rejects version 9.0, malformed XML and a DOCTYPE', () => {
 		expect(() => readArchive(archive([{ content: 'x' }], [], '9.0'))).toThrow('version 9.0');
 		expect(() => readArchive(zkn3({ 'metaInformation.xml': metaXml(), 'zknFile.xml': '<zettelkasten><zettel>' }))).toThrow('not valid XML');
