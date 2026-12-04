@@ -38,10 +38,13 @@ export default class Zkn3ArchiveImportPlugin extends Plugin {
 	}
 	onunload(): void {
 		this.closeImportWindows();
+		this.pro = null;
+		this.tab = null;
+		this.importing = false;
 		resetPro();
 	}
 	closeImportWindows(): void {
-		for (const modal of this.modals) modal.close();
+		for (const modal of [...this.modals]) modal.close();
 		this.modals.clear();
 	}
 	openImport(archive?: Archive): ImportModal {

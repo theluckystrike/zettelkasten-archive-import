@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, TFile } from 'obsidian-test-mocks/obsidian';
 import Zkn3ArchiveImportPlugin from '../src/main';
-import { readArchive } from '../src/archive';
-import { BATCH, prepareImport, writeImport } from '../src/importer';
-import { DEFAULT_RULES, type Rules } from '../src/model';
+import { readArchive, safeArchivePath } from '../src/archive';
+import { BATCH, existingPositions, prepareImport, writeImport } from '../src/importer';
+import { convertMarkup, DEFAULT_RULES, safeFolder, safeSegment, type Rules } from '../src/model';
+import { parseParts } from '../src/parser';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../src/settings';
 import { bindPro, resetPro, SPONSORS } from '../src/pro';
 // @ts-expect-error plain JS fixture builder
@@ -210,5 +211,46 @@ describe('Pro access', () => {
 	});
 	it('Sponsors config matches the reference', () => {
 		expect(SPONSORS).toMatchObject({ clientId: 'Ov23lic5UPGPZqhBlBGg', sponsorLogin: 'theluckystrike', minMonthlyUsd: 5, oneTimeUsd: 15, oneTimeMonths: 0, scope: 'read:user' });
+	});
+});
+
+describe('defensive edge cases', () => {
+	it('parses XML parts with leading UTF-8 BOM and rejects empty or non-string XML', () => {
+		const meta = '\uFEFF<metainformation><version id="3.8"/></metainformation>';
+		const zkn = '\uFEFF<zettelkasten><zettel><title>Hello</title><content>Body</content><keywords>1</keywords></zettel></zettelkasten>';
+		const kw = '\uFEFF<keywords><entry>alpha</entry></keywords>';
+		const parsed = parseParts(meta, zkn, kw);
+		expect(parsed.notes).toHaveLength(1);
+		expect(parsed.notes[0]?.keywords).toEqual(['alpha']);
+		expect(() => parseParts('', zkn, kw)).toThrow('not valid XML');
+		expect(() => parseParts(null as unknown as string, zkn, kw)).toThrow('not valid XML');
+	});
+	it('detects existing positions in vault notes with UTF-8 BOM and CRLF or CR line endings', async () => {
+		const { app } = setup({
+			'Z/bom-crlf.md': '\uFEFF---\r\nzkn3_position: 1\r\n---\r\nBody',
+			'Z/lone-cr.md': '---\rzkn3_position: 3\r---\rBody',
+		});
+		const found = await existingPositions(app.vault as never, 'Z');
+		expect([...found].sort((a, b) => a - b)).toEqual([1, 3]);
+	});
+	it('normalizes CRLF and lone CR in convertMarkup and guards non-string inputs', () => {
+		const converted = convertMarkup('[q]Line 1\r\nLine 2\rLine 3[/q]\r\nEnd', new Map());
+		expect(converted.text).toBe('> Line 1\n> Line 2\n> Line 3\n\nEnd');
+		expect(convertMarkup(null as unknown as string, new Map()).text).toBe('');
+	});
+	it('guards safeSegment, safeFolder, safeArchivePath, and readArchive against bad inputs', () => {
+		expect(safeSegment(null as unknown as string)).toBe('');
+		expect(safeSegment('Alpha', Number.NaN)).toBe('Alpha');
+		expect(safeSegment('Alpha', -5)).toBe('Alpha');
+		expect(() => safeFolder(null as unknown as string)).toThrow('relative vault folder');
+		expect(safeArchivePath(null as unknown as string)).toBe(false);
+		expect(() => readArchive(new Uint8Array(0))).toThrow('empty');
+		expect(() => readArchive(null as unknown as Uint8Array)).toThrow('empty');
+	});
+	it('onunload closes open modals and clears pro reference', () => {
+		const { plugin } = setup();
+		plugin.openImport(readArchive(demo(true)));
+		plugin.onunload();
+		expect(plugin.pro).toBeNull();
 	});
 });

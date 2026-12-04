@@ -22,8 +22,9 @@ export async function existingPositions(vault: Vault, folder: string): Promise<S
 	if (!(dir instanceof TFolder)) return result;
 	for (const file of dir.children) {
 		if (!(file instanceof TFile) || file.extension !== 'md') continue;
-		const text = await vault.cachedRead(file);
-		const front = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+		const raw = await vault.cachedRead(file);
+		const text = raw.startsWith('\uFEFF') ? raw.slice(1) : raw;
+		const front = /^---(?:\r\n|\r|\n)([\s\S]*?)(?:\r\n|\r|\n)---(?:\r\n|\r|\n|$)/.exec(text);
 		const match = front ? /^zkn3_position:\s*(\d{1,6})\s*$/m.exec(front[1] ?? '') : null;
 		if (match) result.add(Number(match[1]));
 	}

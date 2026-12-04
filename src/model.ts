@@ -26,18 +26,20 @@ export function normalizeRules(saved: unknown): Rules {
 }
 
 export function safeSegment(value: string, limit = 80): string {
+	if (typeof value !== 'string') return '';
+	const maxBytes = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 80;
 	const normalized = Array.from(value.normalize('NFC')).map((c) => c.charCodeAt(0) < 32 ? ' ' : c).join('').replace(/[\\/:*?"<>|[\]#^]/g, '-').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '');
 	let s = '';
 	let length = 0;
 	for (const char of normalized) {
 		const size = new TextEncoder().encode(char).length;
-		if (length + size > limit) break;
+		if (length + size > maxBytes) break;
 		s += char; length += size;
 	}
 	return s.replace(/[. ]+$/g, '');
 }
 export function safeFolder(value: string): string {
-	if (!value.trim() || /[\\:*?"<>|]/.test(value) || Array.from(value).some((c) => c.charCodeAt(0) < 32)) throw new Error('Use a relative vault folder path.');
+	if (typeof value !== 'string' || !value.trim() || /[\\:*?"<>|]/.test(value) || Array.from(value).some((c) => c.charCodeAt(0) < 32)) throw new Error('Use a relative vault folder path.');
 	const path = normalizePath(value.trim());
 	if (!path || path === '/' || value.trim().startsWith('/') || path.split('/').some((part) => part === '.' || part === '..' || part.startsWith('.') || part !== safeSegment(part, 120))) throw new Error('Use a relative vault folder path without hidden folders or parent steps.');
 	return path;
@@ -74,7 +76,8 @@ const OTHER_MARKUP = /\[\/?(u|d|sup|sub|font|c|al|ar|ab|color|h|m|l|n|\*|code|im
  */
 export function convertMarkup(source: string, names: Map<number, string>): Converted {
 	const missing: number[] = [];
-	let text = source.replace(/\[br\]/g, '\n');
+	const normalized = typeof source === 'string' ? source.replace(/\r\n?/g, '\n') : '';
+	let text = normalized.replace(/\[br\]/g, '\n');
 	text = text.replace(/\[(f|b)\]([\s\S]*?)\[\/\1\]/g, (_m, _t: string, inner: string) => emphasis('**', inner));
 	text = text.replace(/\[(k|i)\]([\s\S]*?)\[\/\1\]/g, (_m, _t: string, inner: string) => emphasis('*', inner));
 	text = text.replace(/\[z ([^[\]]*)\]([\s\S]*?)\[\/z\]/g, (match: string, target: string, inner: string) => {

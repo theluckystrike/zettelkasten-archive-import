@@ -11,6 +11,7 @@ interface Member { name: string; size: number; crc: number }
 
 /** Check a relative archive path before the ZIP reader uses it. */
 export function safeArchivePath(path: string): boolean {
+	if (typeof path !== 'string') return false;
 	return path.length > 0 && path.length < 512 && !path.includes('\\') && !Array.from(path).some((c) => c.charCodeAt(0) < 32) && !path.startsWith('/') && !path.includes(':') && path.split('/').every((s) => s !== '..' && s !== '.');
 }
 
@@ -64,6 +65,7 @@ function crc32(bytes: Uint8Array): number {
 
 /** Validate the complete .zkn3 file and parse it. Nothing is written to the vault. */
 export function readArchive(bytes: Uint8Array): Archive {
+	if (!(bytes instanceof Uint8Array) || bytes.length === 0) throw new Error('Cannot read the .zkn3 archive. The archive is empty.');
 	if (bytes.length > MAX_ZIP) throw new Error('The archive exceeds 20 MiB.');
 	const wanted = new Set<string>(Object.values(PARTS));
 	let files: Record<string, Uint8Array>;

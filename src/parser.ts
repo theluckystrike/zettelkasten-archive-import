@@ -25,9 +25,12 @@ const MAX_XML = 90 * 1024 * 1024;
 export const MAX_SLOTS = 50000;
 
 function parse(xml: string, label: string): Element {
-	if (xml.length > MAX_XML) throw new Error(`${label} is too large.`);
-	if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error(`${label} has a document type or an entity. The archive is rejected.`);
-	const doc = new DOMParser().parseFromString(xml, 'application/xml');
+	if (typeof xml !== 'string') throw new Error(`${label} is not valid XML.`);
+	const clean = xml.startsWith('\uFEFF') ? xml.slice(1) : xml;
+	if (!clean.trim()) throw new Error(`${label} is not valid XML.`);
+	if (clean.length > MAX_XML) throw new Error(`${label} is too large.`);
+	if (/<!DOCTYPE|<!ENTITY/i.test(clean)) throw new Error(`${label} has a document type or an entity. The archive is rejected.`);
+	const doc = new DOMParser().parseFromString(clean, 'application/xml');
 	const root = doc.documentElement;
 	if (!root || doc.getElementsByTagName('parsererror').length) throw new Error(`${label} is not valid XML.`);
 	return root;
@@ -59,7 +62,7 @@ export function parseParts(meta: string, zkn: string, keywordXml: string): Archi
 	const root = parse(zkn, 'zknFile.xml');
 	if (root.tagName !== 'zettelkasten') throw new Error('zknFile.xml has no zettelkasten root.');
 	const keywordList: string[] = [];
-	if (keywordXml.trim()) {
+	if (typeof keywordXml === 'string' && keywordXml.trim()) {
 		const kroot = parse(keywordXml, 'keywordFile.xml');
 		if (kroot.tagName !== 'keywords') throw new Error('keywordFile.xml has no keywords root.');
 		for (const entry of Array.from(kroot.children)) if (entry.tagName === 'entry') keywordList.push(entry.textContent ?? '');
